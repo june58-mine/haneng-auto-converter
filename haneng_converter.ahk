@@ -3,7 +3,7 @@
 
 ;@Ahk2Exe-SetProductName HanEng Auto Converter
 ;@Ahk2Exe-SetDescription Bidirectional Korean/English typo fixer and auto-Korean starter
-;@Ahk2Exe-SetVersion 1.0.0
+;@Ahk2Exe-SetVersion 1.0.1
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 june58-mine
 
 #Include "%A_ScriptDir%\hangul_core.ahk"
@@ -11,11 +11,11 @@
 ; 한/영 키 1회 양방향 오타 자동 변환 + 새 프로그램 한글 자동 시작 + 트레이 설정 UI
 
 try TraySetIcon("shell32.dll", 44)
-A_IconTip := "한영 오타 자동 변환기 (v1.0.0)"
+A_IconTip := "한영 오타 자동 변환기 (v1.0.1)"
 
 class Settings {
     static APP_NAME := "HanEng Auto Converter"
-    static APP_VERSION := "1.0.0"
+    static APP_VERSION := "1.0.1"
     static GITHUB_REPO := "june58-mine/haneng-auto-converter"
     static STARTUP_LNK := A_Startup "\HanEngConverter.lnk"
     static CONFIG_DIR := A_AppData "\HanEngAutoConverter"
@@ -126,7 +126,6 @@ class Settings {
 class AppState {
     static engBuf := ""
     static korTracker := KorImeTracker()
-    static bufMode := -1
     static lastHwnd := 0
     static lastTick := 0
     static isConverting := false
@@ -134,6 +133,7 @@ class AppState {
     static ih := ""
     static seenHwnds := Map()
     static pendingAutoKorTimer := 0
+    static typedSinceForeground := false
     static winEventHook := 0
     static winEventCb := 0
     static settingsGui := ""
@@ -142,7 +142,6 @@ class AppState {
 ClearAllBuffers() {
     AppState.engBuf := ""
     AppState.korTracker.Reset()
-    AppState.bufMode := -1
 }
 
 ; --- 트레이 메뉴 설정 ---
@@ -264,8 +263,20 @@ CleanupHooks(*) {
     }
 }
 
+CancelPendingAutoKorean() {
+    AppState.typedSinceForeground := true
+    if AppState.pendingAutoKorTimer {
+        SetTimer(AppState.pendingAutoKorTimer, 0)
+        AppState.pendingAutoKorTimer := 0
+        cur := WinExist("A")
+        if cur
+            AppState.seenHwnds[cur] := true
+    }
+}
+
 OnForegroundChanged(hHook, event, hwnd, idObject, idChild, dwEventThread, dwmsEventTime) {
     ClearAllBuffers()
+    AppState.typedSinceForeground := false
     if AppState.pendingAutoKorTimer {
         SetTimer(AppState.pendingAutoKorTimer, 0)
         AppState.pendingAutoKorTimer := 0
@@ -294,7 +305,7 @@ PruneSeenHwnds() {
 
 CheckNewWindowKorean(hwnd) {
     AppState.pendingAutoKorTimer := 0
-    if (!Settings.EnableAutoKoreanStart || AppState.isPaused || AppState.isConverting)
+    if (AppState.typedSinceForeground || !Settings.EnableAutoKoreanStart || AppState.isPaused || AppState.isConverting)
         return
     if (WinExist("A") != hwnd)
         return
@@ -330,7 +341,7 @@ CheckNewWindowKorean(hwnd) {
 
     try SendMessage(0x283, 0x002, convMode | 1, , imeWnd, , , , 30)
     Sleep(20)
-    if (WinExist("A") != hwnd)
+    if (AppState.typedSinceForeground || WinExist("A") != hwnd)
         return
 
     if (GetImeHangulState() == 0) {
@@ -350,7 +361,7 @@ CheckNewWindowKorean(hwnd) {
 
 ; --- 입력 훅 설정 ---
 StartHook() {
-    ih := InputHook("V")
+    ih := InputHook("V L0")
     ih.NotifyNonText := true
     ih.OnChar := HandleChar
     ih.OnKeyDown := HandleKeyDown
@@ -362,35 +373,27 @@ HandleChar(ih, char) {
     if (AppState.isPaused || AppState.isConverting)
         return
 
+    CancelPendingAutoKorean()
+
     if (GetKeyState("Ctrl") || GetKeyState("LAlt") || GetKeyState("LWin") || GetKeyState("RWin")) {
         ClearAllBuffers()
         return
     }
 
     hWnd := WinExist("A")
+    if !hWnd
+        return
     if (hWnd != AppState.lastHwnd) {
         ClearAllBuffers()
         AppState.lastHwnd := hWnd
     }
 
-    if (AppState.bufMode != -1 && (A_TickCount - AppState.lastTick > 60000))
+    if ((AppState.engBuf != "" || AppState.korTracker.GetRawText() != "") && (A_TickCount - AppState.lastTick > 60000))
         ClearAllBuffers()
 
     AppState.lastTick := A_TickCount
 
-    mode := GetImeHangulState()
-    if (mode == -1) {
-        ClearAllBuffers()
-        return
-    }
-    if (AppState.bufMode != mode) {
-        ClearAllBuffers()
-        AppState.bufMode := mode
-    }
-
-    if (mode == 0) {
-        if !Settings.EnableEngToKor
-            return
+    if Settings.EnableEngToKor {
         if RegExMatch(char, "^[A-Za-z]$") {
             AppState.engBuf .= char
             if (StrLen(AppState.engBuf) > 100)
@@ -398,14 +401,14 @@ HandleChar(ih, char) {
         } else if (char == " ") {
             if (AppState.engBuf == "" || SubStr(AppState.engBuf, -1) == " ") {
                 AppState.engBuf := ""
-                return
+            } else {
+                parts := StrSplit(AppState.engBuf, " ")
+                lastTok := parts[parts.Length]
+                if IsValidKoreanToken(lastTok)
+                    AppState.engBuf .= " "
+                else
+                    AppState.engBuf := ""
             }
-            parts := StrSplit(AppState.engBuf, " ")
-            lastTok := parts[parts.Length]
-            if IsValidKoreanToken(lastTok)
-                AppState.engBuf .= " "
-            else
-                AppState.engBuf := ""
         } else if InStr(",.?!", char) {
             if (AppState.engBuf != "" && IsValidKoreanSequence(AppState.engBuf))
                 AppState.engBuf .= char
@@ -414,21 +417,21 @@ HandleChar(ih, char) {
         } else {
             AppState.engBuf := ""
         }
-    } else {
-        if !Settings.EnableKorToEng
-            return
+    }
+
+    if Settings.EnableKorToEng {
         if (char == " ") {
             rawNow := AppState.korTracker.GetRawText()
             if (rawNow == "" || SubStr(rawNow, -1) == " ") {
                 AppState.korTracker.Reset()
-                return
+            } else {
+                parts := StrSplit(rawNow, " ")
+                lastTok := parts[parts.Length]
+                if IsMistypedEnglishToken(lastTok)
+                    AppState.korTracker.FeedChar(" ")
+                else
+                    AppState.korTracker.Reset()
             }
-            parts := StrSplit(rawNow, " ")
-            lastTok := parts[parts.Length]
-            if IsMistypedEnglishToken(lastTok)
-                AppState.korTracker.FeedChar(" ")
-            else
-                AppState.korTracker.Reset()
         } else if RegExMatch(char, "^[A-Za-z0-9,\.\?\!\-_/:@']$") {
             AppState.korTracker.FeedChar(char)
             AppState.korTracker.LimitLength(100)
@@ -447,10 +450,9 @@ HandleKeyDown(ih, vk, sc) {
         return
 
     if (vk == 0x08) { ; Backspace
-        if (AppState.bufMode == 0 && StrLen(AppState.engBuf) > 0)
+        if (StrLen(AppState.engBuf) > 0)
             AppState.engBuf := SubStr(AppState.engBuf, 1, -1)
-        else if (AppState.bufMode == 1)
-            AppState.korTracker.Backspace()
+        AppState.korTracker.Backspace()
         return
     }
 
@@ -477,38 +479,46 @@ HandleKeyDown(ih, vk, sc) {
     if (AppState.isPaused || AppState.isConverting)
         return
 
+    CancelPendingAutoKorean()
+
     if (GetKeyState("Ctrl") || GetKeyState("LAlt") || GetKeyState("LWin") || GetKeyState("RWin")) {
         ClearAllBuffers()
         return
     }
 
-    mode := AppState.bufMode
     engRaw := LTrim(AppState.engBuf)
     korRaw := ""
     korScreenLen := 0
     doKor2Eng := false
-    if (mode == 1 && Settings.EnableKorToEng)
+    if Settings.EnableKorToEng
         doKor2Eng := ShouldConvertKorToEng(AppState.korTracker, &korRaw, &korScreenLen)
 
     lastHwnd := AppState.lastHwnd
     lastTick := AppState.lastTick
     ClearAllBuffers()
 
+    if (engRaw == "" && !doKor2Eng)
+        return
     if (A_TickCount - lastTick > 60000)
         return
     if (WinExist("A") != lastHwnd)
         return
 
-    if (mode == 0 && Settings.EnableEngToKor && engRaw != "") {
-        converted := ""
-        if !ShouldConvertEngToKor(engRaw, &converted)
-            return
+    converted := ""
+    doEng2Kor := (Settings.EnableEngToKor && engRaw != "" && ShouldConvertEngToKor(engRaw, &converted))
+    if (!doEng2Kor && !doKor2Eng)
+        return
 
+    Sleep(25)
+    if (WinExist("A") != lastHwnd)
+        return
+
+    newMode := GetImeHangulState()
+    if (newMode == 1 && doEng2Kor) {
         AppState.isConverting := true
         try {
             if IsObject(AppState.ih)
                 AppState.ih.Stop()
-            Sleep(20)
             Send("{Backspace " StrLen(engRaw) "}")
             Sleep(15)
             SendText(converted)
@@ -517,12 +527,11 @@ HandleKeyDown(ih, vk, sc) {
             if IsObject(AppState.ih)
                 AppState.ih.Start()
         }
-    } else if (mode == 1 && doKor2Eng) {
+    } else if (newMode == 0 && doKor2Eng) {
         AppState.isConverting := true
         try {
             if IsObject(AppState.ih)
                 AppState.ih.Stop()
-            Sleep(25)
             Send("{Backspace " korScreenLen "}")
             Sleep(15)
             SendText(korRaw)

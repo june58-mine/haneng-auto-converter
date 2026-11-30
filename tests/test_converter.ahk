@@ -223,6 +223,21 @@ AssertEq("semver-eq-v", CompareSemVer("1.0.0", "v1.0.0"), 0)
 AssertEq("semver-gt-10-vs-2", CompareSemVer("1.10.0", "1.2.0"), 1)
 AssertEq("semver-prerelease-eq", CompareSemVer("1.0.0-beta.1", "1.0.0"), 0)
 
+; --- 7. 양방향 변환 상호 배타성 테스트 ---
+mutualSamples := [
+    "dkssud", "dkssudgktpdy", "zzz", "gg", "hello", "google", "git",
+    "check", "world", "git push", "https://google.com", "go", "so", "to", "do", "dns", "tls"
+]
+for _, sample in mutualSamples {
+    convEng := ""
+    isEng2Kor := ShouldConvertEngToKor(sample, &convEng)
+    tMut := FeedTracker(sample)
+    mutRaw := ""
+    mutLen := 0
+    isKor2Eng := ShouldConvertKorToEng(tMut, &mutRaw, &mutLen)
+    AssertEq("mutex-" sample, (isEng2Kor && isKor2Eng) ? 1 : 0, 0)
+}
+
 summary := "PASSED=" passed " FAILED=" failed "`n" out
 outPath := A_Temp "\haneng_test_out.txt"
 try FileDelete(outPath)

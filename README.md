@@ -7,7 +7,7 @@
 한/영 키를 잘못 눌러 오타가 났을 때 <kbd>한/영</kbd> 키 한 번으로 바로 고쳐 주고, 새 프로그램을 켤 때 자동으로 한글로 시작하게 해 주는 **초경량 Windows 유틸리티**입니다.
 
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.0-19191b?style=flat-square&labelColor=0f0f10" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/version-1.0.1-19191b?style=flat-square&labelColor=0f0f10" alt="Version 1.0.1" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-19191b?style=flat-square&labelColor=0f0f10" alt="Windows 10 and 11" />
   <img src="https://img.shields.io/badge/RAM-~4%20MB-19191b?style=flat-square&labelColor=0f0f10" alt="RAM ~4 MB" />
   <img src="https://img.shields.io/badge/CPU-0%25%20idle-19191b?style=flat-square&labelColor=0f0f10" alt="CPU 0% idle" />
@@ -16,7 +16,7 @@
 
 <p>
   <a href="https://github.com/june58-mine/haneng-auto-converter/releases/latest/download/HanEngConverter.exe">
-    <img src="https://img.shields.io/badge/Download_HanEngConverter.exe-v1.0.0-e5484d?style=for-the-badge&logo=windows&logoColor=white" alt="Download HanEngConverter.exe v1.0.0" />
+    <img src="https://img.shields.io/badge/Download_HanEngConverter.exe-v1.0.1-e5484d?style=for-the-badge&logo=windows&logoColor=white" alt="Download HanEngConverter.exe v1.0.1" />
   </a>
 </p>
 
@@ -87,7 +87,7 @@
 
 ## 기술 및 호환 참고
 
-- **동작 방식 및 리소스 실측:** AutoHotkey v2 이벤트 훅(`InputHook`, `SetWinEventHook` / `EVENT_SYSTEM_FOREGROUND`) 기반으로 폴링 루프가 없으며, Windows 11 x64 실측 기준 **Private Memory `4.17 MB` / Working Set `16.28 MB`**, 대기 시 CPU `0%`입니다.
+- **동작 방식 및 리소스 실측:** AutoHotkey v2 이벤트 훅(`InputHook("V L0")`, `SetWinEventHook` / `EVENT_SYSTEM_FOREGROUND`) 기반으로 폴링 루프가 없으며, Windows 11 x64 실측 기준 **Private Memory `4.15 MB` / Working Set `16.18 MB`**, 대기 시 CPU `0%`입니다. 또한 타이핑 도중에는 대상 창에 IME 제어 메시지를 전혀 보내지 않아 한글 조합이 끊기지 않습니다.
 - **글자 교체 방식:** Windows Unicode 입력(`SendText`)과 두벌식 IME 조합·백스페이스 추적기(`KorImeTracker`)를 사용해 클립보드를 건드리지 않고 화면 글자 수에 맞춰 정확히 지우고 교체합니다.
 - **기본 예외 앱 목록:** `WindowsTerminal.exe`, `cmd.exe`, `powershell.exe`, `pwsh.exe`, `Code.exe`, `Cursor.exe`, `devenv.exe`, `idea64.exe`, `pycharm64.exe`, `webstorm64.exe`, `Antigravity.exe`, `wezterm-gui.exe`, `alacritty.exe`, `mintty.exe`
 - **설정 파일 위치:** `%APPDATA%\HanEngAutoConverter\settings.ini`
