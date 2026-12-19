@@ -7,16 +7,17 @@
 한/영 키를 잘못 눌러 오타가 났을 때 <kbd>한/영</kbd> 키 한 번으로 바로 고쳐 주고, 새 프로그램을 켤 때 자동으로 한글로 시작하게 해 주는 **초경량 Windows 유틸리티**입니다.
 
 <p>
-  <img src="https://img.shields.io/badge/version-1.0.1-19191b?style=flat-square&labelColor=0f0f10" alt="Version 1.0.1" />
+  <img src="https://img.shields.io/badge/version-2.0.0-19191b?style=flat-square&labelColor=0f0f10" alt="Version 2.0.0" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-19191b?style=flat-square&labelColor=0f0f10" alt="Windows 10 and 11" />
-  <img src="https://img.shields.io/badge/RAM-~4%20MB-19191b?style=flat-square&labelColor=0f0f10" alt="RAM ~4 MB" />
+  <img src="https://img.shields.io/badge/RAM-~2%20MB-19191b?style=flat-square&labelColor=0f0f10" alt="RAM ~2 MB" />
+  <img src="https://img.shields.io/badge/size-383%20KB-19191b?style=flat-square&labelColor=0f0f10" alt="Size 383 KB" />
   <img src="https://img.shields.io/badge/CPU-0%25%20idle-19191b?style=flat-square&labelColor=0f0f10" alt="CPU 0% idle" />
   <img src="https://img.shields.io/badge/license-MIT-19191b?style=flat-square&labelColor=0f0f10" alt="MIT License" />
 </p>
 
 <p>
   <a href="https://github.com/june58-mine/haneng-auto-converter/releases/latest/download/HanEngConverter.exe">
-    <img src="https://img.shields.io/badge/Download_HanEngConverter.exe-v1.0.1-e5484d?style=for-the-badge&logo=windows&logoColor=white" alt="Download HanEngConverter.exe v1.0.1" />
+    <img src="https://img.shields.io/badge/Download_HanEngConverter.exe-v2.0.0-e5484d?style=for-the-badge&logo=windows&logoColor=white" alt="Download HanEngConverter.exe v2.0.0" />
   </a>
 </p>
 
@@ -24,8 +25,8 @@
 
 ## 왜 가볍고 편할까요?
 
-- **메모리 약 4 MB · 대기 시 CPU 0%**: 무거운 사전이나 상시 감시 루프 없이 동작해 백그라운드에서 켜 두어도 PC 성능에 부담을 주지 않습니다.
-- **설치·의존성 없음**: AutoHotkey나 별도 런타임 없이 `HanEngConverter.exe` 파일 하나(`~1.2 MB`)만 받아 실행하면 바로 동작합니다.
+- **메모리 약 2.2 MB · 대기 시 CPU 0%**: 순수 Win32 C++20 네이티브 구현으로, 키보드·마우스 훅 없이 Windows Raw Input(`WM_INPUT`)으로 패시브 관찰만 수행해 백그라운드에서 켜 두어도 PC 성능과 한글 조합에 부담을 주지 않습니다.
+- **초소형 단일 파일(`382.5 KB`) · 의존성 없음**: Windows 기본 시스템 DLL만 사용하며 별도 런타임 없이 `HanEngConverter.exe` 파일 하나만 받아 실행하면 바로 동작합니다.
 - **클립보드 보존**: 복사해 둔 내용이나 `Win + V` 클립보드 기록을 건드리지 않고 글자만 깔끔하게 바꿔 줍니다.
 
 ---
@@ -87,20 +88,23 @@
 
 ## 기술 및 호환 참고
 
-- **동작 방식 및 리소스 실측:** AutoHotkey v2 이벤트 훅(`InputHook("V L0")`, `SetWinEventHook` / `EVENT_SYSTEM_FOREGROUND`) 기반으로 폴링 루프가 없으며, Windows 11 x64 실측 기준 **Private Memory `4.15 MB` / Working Set `16.18 MB`**, 대기 시 CPU `0%`입니다. 또한 타이핑 도중에는 대상 창에 IME 제어 메시지를 전혀 보내지 않아 한글 조합이 끊기지 않습니다.
-- **글자 교체 방식:** Windows Unicode 입력(`SendText`)과 두벌식 IME 조합·백스페이스 추적기(`KorImeTracker`)를 사용해 클립보드를 건드리지 않고 화면 글자 수에 맞춰 정확히 지우고 교체합니다.
+- **동작 방식 및 리소스 실측:** 순수 Win32 C++20 + Windows **Raw Input**(`RegisterRawInputDevices` / `RIDEV_INPUTSINK` / `WM_INPUT`)과 `SetWinEventHook`(`EVENT_SYSTEM_FOREGROUND`) 기반으로 동작합니다. 저수준 키보드/마우스 훅(`WH_KEYBOARD_LL` / `WH_MOUSE_LL`)과 `ToUnicodeEx` 호출이 전혀 없어 타이핑 중 한글 자소분리를 원천 차단합니다. Windows 11 x64 실측 기준 **Private Memory `2.2 MB` / Working Set `12.73 MB`**, 단일 실행 파일 **`382.5 KB`**, 대기 시 CPU `0%`입니다.
+- **안전한 한글 자동 시작:** 새 창이 열릴 때 맹목적인 `VK_HANGUL` 토글 키 전송을 사용하지 않고, 멱등한 `SendMessageTimeoutW(..., WM_IME_CONTROL, IMC_SETCONVERSIONMODE, convMode | 1, SMTO_ABORTIFHUNG, 30, ...)`만 사용합니다. 또한 키 입력이나 클릭이 시작되면 대기 중인 타이머를 즉시 취소해 이미 한글인 창이 영문으로 뒤집히는 현상을 방지합니다.
+- **글자 교체 방식:** Windows `SendInput`(`VK_BACK` + `KEYEVENTF_UNICODE`)과 두벌식 IME 조합·백스페이스 추적기(`KorImeTracker`)를 사용해 클립보드를 건드리지 않고 화면 글자 수에 맞춰 정확히 지우고 교체합니다.
 - **기본 예외 앱 목록:** `WindowsTerminal.exe`, `cmd.exe`, `powershell.exe`, `pwsh.exe`, `Code.exe`, `Cursor.exe`, `devenv.exe`, `idea64.exe`, `pycharm64.exe`, `webstorm64.exe`, `Antigravity.exe`, `wezterm-gui.exe`, `alacritty.exe`, `mintty.exe`
-- **설정 파일 위치:** `%APPDATA%\HanEngAutoConverter\settings.ini`
-- **호환성 제한:** 표준 한국어 두벌식(`vk15` / `kbd101a.dll`) 기준으로 동작합니다. Windows 보안 정책(UIPI)상 일반 권한으로 실행 시 관리자 권한 창에는 키 전송 및 IME 조회가 제한되며, 일부 최신 WinUI3/UWP 앱에서는 `WM_IME_CONTROL` 조회가 제한될 수 있습니다.
+- **설정 파일 위치:** `%APPDATA%\HanEngAutoConverter\settings.ini` (v1.0.x와 100% 호환)
+- **호환성 제한:** 표준 한국어 두벌식(`VK_HANGUL` / `kbd101a.dll` / `kbd101b.dll`) 기준으로 동작합니다. Windows 보안 정책(UIPI)상 일반 권한으로 실행 시 관리자 권한 창에는 키 전송 및 IME 조회가 제한되며, 일부 최신 WinUI3/UWP 앱에서는 `WM_IME_CONTROL` 조회가 제한될 수 있습니다.
 
 <details>
-<summary>소스(.ahk) 직접 실행 및 .exe 수동 빌드</summary>
+<summary>소스(C++20) 직접 빌드 및 단위 테스트</summary>
 
-1. [AutoHotkey v2.0+](https://www.autohotkey.com/)을 설치한 뒤 [`haneng_converter.ahk`](./haneng_converter.ahk)를 바로 실행할 수 있습니다. (단위 테스트는 [`tests/test_converter.ahk`](./tests/test_converter.ahk)에서 확인할 수 있습니다.)
-2. `Ahk2Exe`로 `.exe`를 직접 빌드하려면 다음 명령을 실행하세요:
-   ```powershell
-   Ahk2Exe.exe /in haneng_converter.ahk /out dist\HanEngConverter.exe /base "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
-   ```
+MinGW-w64(GCC 16+, UCRT) 환경에서 다음 명령으로 단위 테스트와 `dist\HanEngConverter.exe` 빌드를 한 번에 수행합니다.
+
+```powershell
+.\build.ps1
+```
+
+(단위 테스트 소스는 [`tests/test_converter.cpp`](./tests/test_converter.cpp)에서 확인할 수 있습니다.)
 
 </details>
 

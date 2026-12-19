@@ -1,7 +1,7 @@
 dist/
-tools/
+*.o
+*.res
 *.exe
-*.log
-settings.ini
+tests/*.exe
 .DS_Store
 Thumbs.db
